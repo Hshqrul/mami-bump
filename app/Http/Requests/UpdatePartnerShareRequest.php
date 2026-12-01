@@ -12,12 +12,15 @@ class UpdatePartnerShareRequest extends FormRequest
     }
 
     /**
+     * Each switch can be changed on its own; at least one must be sent.
+     *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'can_view_health' => ['required', 'boolean'],
+            'can_view_health' => ['required_without:notify_kick_sessions', 'boolean'],
+            'notify_kick_sessions' => ['required_without:can_view_health', 'boolean'],
         ];
     }
 }

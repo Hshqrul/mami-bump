@@ -56,9 +56,21 @@ class KickSessionController extends Controller
             'kick_timestamps' => $timestamps,
         ]);
 
-        if ($session->outcome() === KickSession::OUTCOME_RED_FLAG) {
-            Notification::send($pregnancy->partners, new PartnerAlert(PartnerAlert::KICK_RED_FLAG, Str::before($request->user()->name, ' ')));
-        }
+        $motherName = Str::before($request->user()->name, ' ');
+
+        match ($session->outcome()) {
+            // Always urgent, for every partner.
+            KickSession::OUTCOME_RED_FLAG => Notification::send($pregnancy->partners, new PartnerAlert(PartnerAlert::KICK_RED_FLAG, $motherName)),
+            // Quiet update, only for partners the mother chose to keep informed.
+            KickSession::OUTCOME_TARGET_REACHED => Notification::send(
+                $pregnancy->partners->filter(fn ($partner) => (bool) $partner->pivot->notify_kick_sessions),
+                new PartnerAlert(PartnerAlert::KICK_COMPLETED, $motherName, [
+                    'count' => $session->kick_count,
+                    'minutes' => max(1, (int) round($session->durationSeconds() / 60)),
+                ]),
+            ),
+            default => null,
+        };
 
         return response()->json(self::present($session) + ['duplicate' => false], 201);
     }

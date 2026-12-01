@@ -59,6 +59,8 @@ return [
         'partner' => [
             'kick_red_flag_title' => '🚨 :name: pergerakan bayi kurang',
             'kick_red_flag_body' => 'Kurang daripada 10 sepakan dalam 2 jam. Sila hubungi :name dan pastikan dia ke hospital.',
+            'kick_completed_title' => '👶 :name: kiraan sepakan selesai',
+            'kick_completed_body' => ':count sepakan dalam :minutes minit. Bayi aktif seperti biasa.',
             'contraction_511_title' => '🚨 :name: corak kontraksi 5-1-1',
             'contraction_511_body' => 'Kontraksi mengikut corak 5-1-1. Mungkin tiba masa untuk ke hospital — sila hubungi :name.',
         ],
@@ -392,6 +394,8 @@ return [
         'expires_on' => 'Tamat :date',
         'health_toggle' => 'Kongsi log kesihatan',
         'health_hint' => 'Berat, tekanan darah, gula darah dan simptom. Jika dihidupkan, suami boleh melihat dan menambah log.',
+        'kick_toggle' => 'Beritahu bila sesi sepakan selesai',
+        'kick_hint' => 'Suami dapat notifikasi apabila anda mencapai sasaran sepakan. Amaran kecemasan (sepakan kurang) sentiasa dihantar.',
         'revoke' => 'Batalkan akses',
         'revoke_confirm' => 'Batalkan akses untuk orang ini?',
         'cancel_invite' => 'Batalkan jemputan',

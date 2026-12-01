@@ -183,17 +183,37 @@ describe('managing partners', function () {
         expect($this->share->fresh()->can_view_health)->toBeFalse();
     });
 
+    test('the mother decides whether the partner is told when a kick session is completed, independently of health sharing', function () {
+        expect($this->share->fresh()->notify_kick_sessions)->toBeFalse();
+
+        $this->actingAs($this->mother)->patch("/pasangan/{$this->share->id}", ['notify_kick_sessions' => true])->assertRedirect();
+        expect($this->share->fresh())->notify_kick_sessions->toBeTrue()->can_view_health->toBeFalse();
+
+        $this->actingAs($this->mother)->patch("/pasangan/{$this->share->id}", ['can_view_health' => true]);
+        expect($this->share->fresh())->notify_kick_sessions->toBeTrue()->can_view_health->toBeTrue();
+
+        $this->actingAs($this->mother)->patch("/pasangan/{$this->share->id}", ['notify_kick_sessions' => false]);
+        expect($this->share->fresh())->notify_kick_sessions->toBeFalse()->can_view_health->toBeTrue();
+    });
+
+    test('a switch change must say which setting it changes', function () {
+        $this->actingAs($this->mother)->patch("/pasangan/{$this->share->id}", [])
+            ->assertSessionHasErrors(['can_view_health', 'notify_kick_sessions']);
+    });
+
     test('the partner and strangers cannot change sharing or manage partners', function () {
         $stranger = User::factory()->create();
         Pregnancy::factory()->for($stranger)->create();
 
         $this->actingAs($this->husband)->patch("/pasangan/{$this->share->id}", ['can_view_health' => true])->assertForbidden();
+        $this->actingAs($this->husband)->patch("/pasangan/{$this->share->id}", ['notify_kick_sessions' => true])->assertForbidden();
         $this->actingAs($stranger)->patch("/pasangan/{$this->share->id}", ['can_view_health' => true])->assertForbidden();
+        $this->actingAs($stranger)->patch("/pasangan/{$this->share->id}", ['notify_kick_sessions' => true])->assertForbidden();
         $this->actingAs($stranger)->delete("/pasangan/{$this->share->id}")->assertForbidden();
         $this->actingAs($this->husband)->get('/pasangan')->assertForbidden();
         $this->actingAs($this->husband)->post('/pasangan', [])->assertForbidden();
 
-        expect($this->share->fresh()->can_view_health)->toBeFalse();
+        expect($this->share->fresh())->can_view_health->toBeFalse()->notify_kick_sessions->toBeFalse();
     });
 
     test('the mother can revoke access and the husband then loses everything', function () {
@@ -365,6 +385,51 @@ describe('alerts for the partner', function () {
         $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(4, 30));
 
         Notification::assertNothingSent();
+    });
+
+    test('a completed kick session is announced only to partners who were switched on', function () {
+        $quietPartner = User::factory()->create();
+        PregnancyShare::factory()->create(['pregnancy_id' => $this->pregnancy->id, 'partner_user_id' => $quietPartner->id]);
+        $this->share->update(['notify_kick_sessions' => true]);
+
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(10, 25))->assertCreated();
+
+        Notification::assertSentTo($this->husband, PartnerAlert::class, fn (PartnerAlert $n) => $n->kind === PartnerAlert::KICK_COMPLETED
+            && $n->details['count'] === 10 && $n->details['minutes'] === 25);
+        Notification::assertNotSentTo($quietPartner, PartnerAlert::class);
+        Notification::assertNotSentTo($this->mother, PartnerAlert::class);
+    });
+
+    test('with the switch on, an incomplete session is still not announced and a red flag stays the urgent alert', function () {
+        $this->share->update(['notify_kick_sessions' => true]);
+
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(4, 30));
+        Notification::assertNothingSent();
+
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(6, 120));
+        Notification::assertSentToTimes($this->husband, PartnerAlert::class, 1);
+        Notification::assertSentTo($this->husband, PartnerAlert::class, fn (PartnerAlert $n) => $n->kind === PartnerAlert::KICK_RED_FLAG);
+    });
+
+    test('re-syncing a completed session does not announce it twice', function () {
+        $this->share->update(['notify_kick_sessions' => true]);
+        $payload = sharedKickPayload(10, 25);
+
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', $payload);
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', $payload);
+
+        Notification::assertSentToTimes($this->husband, PartnerAlert::class, 1);
+    });
+
+    test('the completed-session push is a calm update, unlike the urgent alerts', function () {
+        $completed = (new PartnerAlert(PartnerAlert::KICK_COMPLETED, 'Aisyah', ['count' => 10, 'minutes' => 25]))->toWebPush($this->husband, new PartnerAlert(PartnerAlert::KICK_COMPLETED, 'Aisyah'))->toArray();
+        $urgent = (new PartnerAlert(PartnerAlert::KICK_RED_FLAG, 'Aisyah'))->toWebPush($this->husband, new PartnerAlert(PartnerAlert::KICK_RED_FLAG, 'Aisyah'))->toArray();
+
+        expect($completed['title'])->toContain('Aisyah')->toContain('selesai')
+            ->and($completed['body'])->toContain('10 sepakan')->toContain('25 minit')
+            ->and($completed['data']['url'])->toBe('/alat/sepakan')
+            ->and($completed['requireInteraction'] ?? false)->toBeFalse()
+            ->and($urgent['requireInteraction'])->toBeTrue();
     });
 
     test('a 5-1-1 contraction pattern notifies the partner, an irregular one does not', function () {

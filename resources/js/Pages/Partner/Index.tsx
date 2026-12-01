@@ -15,6 +15,7 @@ interface Share {
     status: 'pending' | 'active';
     partner_name: string | null;
     can_view_health: boolean;
+    notify_kick_sessions: boolean;
     expires_at: string | null;
     expired: boolean;
 }
@@ -23,6 +24,22 @@ interface Props {
     shares: Share[];
     max: number;
     inviteLink: string | null;
+}
+
+/** A labelled on/off switch row (accessible: role="switch" + aria-checked). */
+function SwitchRow({ id, title, hint, checked, onToggle }: { id: string; title: string; hint: string; checked: boolean; onToggle: () => void }) {
+    return (
+        <div className="flex items-start gap-3 rounded-2xl bg-muted p-3">
+            <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold" id={id}>{title}</p>
+                <p className="text-xs text-muted-foreground">{hint}</p>
+            </div>
+            <button type="button" role="switch" aria-checked={checked} aria-labelledby={id} onClick={onToggle}
+                className={cn('relative h-8 w-14 shrink-0 rounded-full transition-colors', checked ? 'bg-primary' : 'bg-input')}>
+                <span className={cn('absolute top-1 size-6 rounded-full bg-white shadow transition-all', checked ? 'left-7' : 'left-1')} />
+            </button>
+        </div>
+    );
 }
 
 function InviteLink({ link }: { link: string }) {
@@ -69,8 +86,8 @@ export default function PartnerIndex({ shares, max, inviteLink }: Props) {
         form.post(route('partner.store'), { preserveScroll: true });
     };
 
-    const toggleHealth = (share: Share) =>
-        router.patch(route('partner.update', share.id), { can_view_health: !share.can_view_health }, { preserveScroll: true });
+    const toggle = (share: Share, field: 'can_view_health' | 'notify_kick_sessions') =>
+        router.patch(route('partner.update', share.id), { [field]: !share[field] }, { preserveScroll: true });
 
     const revoke = (share: Share) => {
         if (window.confirm(t('partner.revoke_confirm'))) router.delete(route('partner.destroy', share.id), { preserveScroll: true });
@@ -127,15 +144,11 @@ export default function PartnerIndex({ shares, max, inviteLink }: Props) {
                                         </div>
 
                                         {s.status === 'active' && (
-                                            <div className="flex items-start gap-3 rounded-2xl bg-muted p-3">
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="text-sm font-bold" id={`health-${s.id}`}>{t('partner.health_toggle')}</p>
-                                                    <p className="text-xs text-muted-foreground">{t('partner.health_hint')}</p>
-                                                </div>
-                                                <button type="button" role="switch" aria-checked={s.can_view_health} aria-labelledby={`health-${s.id}`} onClick={() => toggleHealth(s)}
-                                                    className={cn('relative h-8 w-14 shrink-0 rounded-full transition-colors', s.can_view_health ? 'bg-primary' : 'bg-input')}>
-                                                    <span className={cn('absolute top-1 size-6 rounded-full bg-white shadow transition-all', s.can_view_health ? 'left-7' : 'left-1')} />
-                                                </button>
+                                            <div className="space-y-2">
+                                                <SwitchRow id={`health-${s.id}`} title={t('partner.health_toggle')} hint={t('partner.health_hint')}
+                                                    checked={s.can_view_health} onToggle={() => toggle(s, 'can_view_health')} />
+                                                <SwitchRow id={`kick-${s.id}`} title={t('partner.kick_toggle')} hint={t('partner.kick_hint')}
+                                                    checked={s.notify_kick_sessions} onToggle={() => toggle(s, 'notify_kick_sessions')} />
                                             </div>
                                         )}
 

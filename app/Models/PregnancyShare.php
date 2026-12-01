@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Lets a partner (e.g. the husband) work with the mother's active pregnancy.
  * The partner can view it and add/edit appointments; health logs only if the mother allows it.
  */
-#[Fillable(['pregnancy_id', 'partner_user_id', 'label', 'status', 'can_view_health', 'invite_token_hash', 'invite_expires_at', 'accepted_at'])]
+#[Fillable(['pregnancy_id', 'partner_user_id', 'label', 'status', 'can_view_health', 'notify_kick_sessions', 'invite_token_hash', 'invite_expires_at', 'accepted_at'])]
 class PregnancyShare extends Model
 {
     /** @use HasFactory<PregnancyShareFactory> */
@@ -37,6 +37,7 @@ class PregnancyShare extends Model
     {
         return [
             'can_view_health' => 'boolean',
+            'notify_kick_sessions' => 'boolean',
             'invite_expires_at' => 'datetime',
             'accepted_at' => 'datetime',
         ];

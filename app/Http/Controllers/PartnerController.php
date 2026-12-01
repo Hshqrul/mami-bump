@@ -27,6 +27,7 @@ class PartnerController extends Controller
                 'status' => $share->status,
                 'partner_name' => $share->partner?->name,
                 'can_view_health' => $share->can_view_health,
+                'notify_kick_sessions' => $share->notify_kick_sessions,
                 'expires_at' => $share->invite_expires_at?->toIso8601String(),
                 'expired' => $share->isPending() && $share->isExpired(),
             ]),
@@ -54,7 +55,7 @@ class PartnerController extends Controller
 
     public function update(UpdatePartnerShareRequest $request, PregnancyShare $pregnancyShare): RedirectResponse
     {
-        $pregnancyShare->update(['can_view_health' => $request->boolean('can_view_health')]);
+        $pregnancyShare->update(collect($request->validated())->map(fn ($value) => filter_var($value, FILTER_VALIDATE_BOOLEAN))->all());
 
         return back()->with('success', __('app.flash.partner_updated'));
     }

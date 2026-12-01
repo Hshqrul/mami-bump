@@ -34,6 +34,11 @@ class PregnancyShareFactory extends Factory
         return $this->state(['can_view_health' => true]);
     }
 
+    public function notifyingKickSessions(): static
+    {
+        return $this->state(['notify_kick_sessions' => true]);
+    }
+
     /** An invitation that has not been accepted yet; pass the plain token to build its link. */
     public function pending(string $token = 'test-invite-token'): static
     {

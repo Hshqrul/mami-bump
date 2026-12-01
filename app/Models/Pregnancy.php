@@ -65,7 +65,7 @@ class Pregnancy extends Model
     {
         return $this->belongsToMany(User::class, 'pregnancy_shares', 'pregnancy_id', 'partner_user_id')
             ->wherePivot('status', PregnancyShare::STATUS_ACTIVE)
-            ->withPivot('can_view_health');
+            ->withPivot('can_view_health', 'notify_kick_sessions');
     }
 
     public function scopeActive(Builder $query): Builder

@@ -43,7 +43,8 @@ class UserDataExporter
                 // Who I have shared this pregnancy with (PDPA transparency).
                 'partners' => $p->shares->map(fn ($s) => [
                     'label' => $s->label, 'status' => $s->status, 'partner_name' => $s->partner?->name,
-                    'can_view_health' => $s->can_view_health, 'accepted_at' => $s->accepted_at?->toIso8601String(),
+                    'can_view_health' => $s->can_view_health, 'notify_kick_sessions' => $s->notify_kick_sessions,
+                    'accepted_at' => $s->accepted_at?->toIso8601String(),
                 ])->values(),
                 'appointments' => $p->appointments->map(fn ($a) => [
                     'title' => $a->title, 'type' => $a->type, 'location' => $a->location,
