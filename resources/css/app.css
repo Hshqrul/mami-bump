@@ -1,0 +1,204 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/plus-jakarta-sans';
+@plugin '@tailwindcss/forms';
+
+@source '../views';
+@source '../js';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+   Design tokens — soft, warm, calm. Pastel palette: blush, peach,
+   lavender, cream (+ mint for "all good"). Text/primary colours are
+   chosen for WCAG AA contrast on their backgrounds.
+------------------------------------------------------------------- */
+:root {
+    --background: #fff8f3; /* cream */
+    --foreground: #3b2f3a;
+    --card: #ffffff;
+    --card-foreground: #3b2f3a;
+    --muted: #f8ece6;
+    --muted-foreground: #6f5f6d;
+    --border: #f0dfd8;
+    --input: #e8d4cc;
+    --ring: #c2476b;
+
+    --primary: #c2476b; /* deep blush: 4.8:1 with white */
+    --primary-foreground: #ffffff;
+    --secondary: #ece4fb; /* lavender */
+    --secondary-foreground: #4a3a75;
+    --accent: #ffe6d6; /* peach */
+    --accent-foreground: #7a3b1d;
+
+    --destructive: #c62f3e;
+    --destructive-foreground: #ffffff;
+    --warning: #fff0cc;
+    --warning-foreground: #6b4700;
+    --success: #dcf3e6;
+    --success-foreground: #1f6b47;
+
+    --blush: #fde4ea;
+    --peach: #ffe6d6;
+    --lavender: #ece4fb;
+    --cream: #fff8f3;
+    --mint: #dcf3e6;
+
+    --elev-soft: 0 6px 24px -8px rgb(194 71 107 / 0.18);
+
+    /* Chart series (validated categorical palette, fixed order) + chart chrome */
+    --series-1: #2a78d6; /* blue    – weight */
+    --series-2: #eb6834; /* orange  – systolic */
+    --series-3: #1baf7a; /* aqua    – diastolic */
+    --series-5: #e87ba4; /* magenta – fasting sugar */
+    --series-6: #008300; /* green   – post-meal sugar */
+    --chart-grid: #e1e0d9;
+    --chart-axis: #c3c2b7;
+    --chart-muted: #6b6963;
+    --chart-critical: #d03b3b;
+    --radius: 1rem;
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.dark {
+    --background: #1d1621;
+    --foreground: #f6ebf1;
+    --card: #2a2030;
+    --card-foreground: #f6ebf1;
+    --muted: #352a3b;
+    --muted-foreground: #c3b3c0;
+    --border: #43364a;
+    --input: #4d3f55;
+    --ring: #f39bb4;
+
+    --primary: #f39bb4;
+    --primary-foreground: #2c1220;
+    --secondary: #3d3358;
+    --secondary-foreground: #e4dbfb;
+    --accent: #4a3328;
+    --accent-foreground: #ffd9c2;
+
+    --destructive: #f2707c;
+    --destructive-foreground: #2c0b10;
+    --warning: #4a3a14;
+    --warning-foreground: #ffe3a3;
+    --success: #1f4635;
+    --success-foreground: #b9ecd1;
+
+    --blush: #4a2a39;
+    --peach: #4a3328;
+    --lavender: #3d3358;
+    --cream: #1d1621;
+    --mint: #1f4635;
+
+    --elev-soft: 0 6px 24px -8px rgb(0 0 0 / 0.5);
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-5: #d55181;
+    --series-6: #0ca30c;
+    --chart-grid: #3a2f40;
+    --chart-axis: #5b4d63;
+    --chart-muted: #b4a6b2;
+    --chart-critical: #f2707c;
+}
+
+@theme inline {
+    --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-blush: var(--blush);
+    --color-peach: var(--peach);
+    --color-lavender: var(--lavender);
+    --color-cream: var(--cream);
+    --color-mint: var(--mint);
+
+    --radius-xl: 1rem;
+    --radius-2xl: 1.25rem;
+    --radius-3xl: 1.75rem;
+
+    --shadow-soft: var(--elev-soft);
+}
+
+@layer base {
+    * {
+        border-color: var(--border);
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+        color-scheme: light;
+        scroll-behavior: smooth;
+    }
+    html.dark {
+        color-scheme: dark;
+    }
+
+    body {
+        background: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        overscroll-behavior-y: none;
+    }
+
+    /* Visible keyboard focus everywhere. */
+    :where(a, button, input, select, textarea, [role='button'], [tabindex]):focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    /* Native date pickers: big, tappable. */
+    input[type='date'],
+    input[type='datetime-local'],
+    input[type='time'] {
+        min-height: 3rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+@utility pb-safe {
+    padding-bottom: var(--safe-bottom);
+}
+@utility pt-safe {
+    padding-top: var(--safe-top);
+}
+@utility no-scrollbar {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
