@@ -92,9 +92,11 @@ class HandleInertiaRequests extends Middleware
     private function translations(): array
     {
         $loader = app('translator')->getLoader();
+        // Malay is always the base, so a missing key in another locale (or a misconfigured env) never shows a raw key.
+        $base = $loader->load('ms', 'app');
         $fallback = $loader->load(config('app.fallback_locale'), 'app');
         $current = $loader->load(app()->getLocale(), 'app');
 
-        return array_replace_recursive($fallback, $current);
+        return array_replace_recursive($base, $fallback, $current);
     }
 }

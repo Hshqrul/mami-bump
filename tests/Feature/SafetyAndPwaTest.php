@@ -66,6 +66,16 @@ test('the app timezone is Asia/Kuala_Lumpur and the default locale is Bahasa Mel
         ->and(now()->timezoneName)->toBe('Asia/Kuala_Lumpur');
 });
 
+test('a server configured for English still shows Malay text instead of raw keys', function () {
+    // Production regression: no APP_LOCALE / APP_FALLBACK_LOCALE set => both resolved to "en".
+    app()->setLocale('en');
+    config(['app.fallback_locale' => 'en']);
+
+    $this->get('/')->assertInertia(fn ($page) => $page
+        ->where('translations.welcome.title', 'Selamat datang ke Mami Bump')
+        ->where('translations.app_name', 'Mami Bump'));
+});
+
 test('all UI text keys used by Inertia are shared in Malay, with English falling back', function () {
     $user = User::factory()->create();
     Pregnancy::factory()->for($user)->create();

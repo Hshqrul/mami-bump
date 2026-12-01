@@ -78,9 +78,10 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => env('APP_LOCALE', 'ms'),
 
-    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
+    // Malay is the complete UI language; lang/en is a partial starter and falls back to it.
+    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'ms'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
