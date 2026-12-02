@@ -93,7 +93,7 @@ public/sw.js                             offline + push service worker
 The mother invites her husband from **Profil → Pasangan**: she creates a single-use link (valid 7 days, only its SHA-256 hash is stored),
 he registers or logs in (with his own PDPA consent) and accepts. A partner can follow the pregnancy, add/edit/complete appointments
 (and delete only the ones he added), see kick/contraction history (read-only), and receives appointment reminders plus urgent Web Push
-alerts when a kick red flag or a 5-1-1 pattern is synced. **Health logs are shared only if the mother switches it on** (then he can
+alerts when a kick red flag or a 5-1-1 pattern is synced. If the mother switches on "Beritahu setiap kali sepakan direkod", the partner also gets a live push for every kick she taps while online (one updating notification), and a summary when a session recorded offline is saved. **Health logs are shared only if the mother switches it on** (then he can
 view and add them). The mother can revoke access at any time; a partner can leave. A user who already has their own pregnancy can't
 accept an invitation (one context per account). Rules live in `PregnancyPolicy` (`access`, `useHealthLog`, `recordSessions`, `manageSharing`).
 

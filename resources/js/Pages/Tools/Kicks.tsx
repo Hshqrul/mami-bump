@@ -11,6 +11,7 @@ import { Button } from '@/Components/ui/button';
 import { Card } from '@/Components/ui/card';
 import { formatDateTime, formatDuration } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { sendJson } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { flushQueue, queue, STORAGE_KEYS, useNow, usePersistentState, useSyncQueue, uuid } from '@/lib/offline';
 import { useWakeLock } from '@/lib/wakeLock';
@@ -70,15 +71,27 @@ export default function Kicks({ history, canRecord }: { history: HistoryItem[]; 
         if (!active) warned.current = false;
     }, [redFlag, active]);
 
+    // Always the latest session, so rapid taps never work from a stale render.
+    const activeRef = useRef(active);
+    activeRef.current = active;
+
     const tap = () => {
         haptic.tap();
-        setActive((prev) => {
-            const ts = Date.now();
-            if (!prev) return { uuid: uuid(), startedAt: ts, kicks: [ts] };
-            if (prev.kicks.length >= cfg.target) return prev; // goal reached – save the session
-            if (prev.kicks.length + 1 === cfg.target) haptic.success();
-            return { ...prev, kicks: [...prev.kicks, ts] };
-        });
+        const prev = activeRef.current;
+        if (prev && prev.kicks.length >= cfg.target) return; // goal reached – save the session
+
+        const ts = Date.now();
+        const next: ActiveSession = prev ? { ...prev, kicks: [...prev.kicks, ts] } : { uuid: uuid(), startedAt: ts, kicks: [ts] };
+        if (next.kicks.length === cfg.target) haptic.success();
+
+        activeRef.current = next;
+        setActive(next);
+
+        // Let a partner who follows live know about this kick. Best effort and only while online:
+        // kicks made offline are reported when the session is saved and synced.
+        if (navigator.onLine) {
+            void sendJson('/alat/sepakan/ping', 'POST', { client_uuid: next.uuid, count: next.kicks.length }).catch(() => undefined);
+        }
     };
 
     const undo = () => setActive((prev) => (prev && prev.kicks.length > 1 ? { ...prev, kicks: prev.kicks.slice(0, -1) } : null));

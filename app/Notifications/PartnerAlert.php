@@ -7,13 +7,18 @@ use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
- * Web Push to the partner when the mother's phone syncs a session.
- * Red-flag / 5-1-1 alerts are urgent; "kick session completed" is an optional, quiet update.
+ * Web Push to the partner when the mother's phone reports something.
+ * Red-flag / 5-1-1 alerts are urgent; kick updates (live ping, session saved) are calm
+ * and share one notification slot, so the partner sees a single updating notification.
  */
 class PartnerAlert extends Notification
 {
     public const KICK_RED_FLAG = 'kick_red_flag';
 
+    /** One more kick, sent live while the mother's phone is online. */
+    public const KICK_LIVE = 'kick_live';
+
+    /** A kick session was saved (summary). */
     public const KICK_COMPLETED = 'kick_completed';
 
     public const CONTRACTION_511 = 'contraction_511';
@@ -33,7 +38,7 @@ class PartnerAlert extends Notification
 
     public function isUrgent(): bool
     {
-        return $this->kind !== self::KICK_COMPLETED;
+        return in_array($this->kind, [self::KICK_RED_FLAG, self::CONTRACTION_511], true);
     }
 
     public function toWebPush(object $notifiable, Notification $notification): WebPushMessage
@@ -46,11 +51,20 @@ class PartnerAlert extends Notification
             ->icon('/icons/icon-192.png')
             ->badge('/icons/badge-72.png')
             ->body(__("app.notifications.partner.{$this->kind}_body", $replace, $locale))
-            ->tag("partner-{$this->kind}")
+            ->tag($this->tag())
             ->data(['url' => $this->kind === self::CONTRACTION_511 ? '/alat/kontraksi' : '/alat/sepakan']);
 
-        return $this->isUrgent()
-            ? $message->requireInteraction()->options(['urgency' => 'high', 'TTL' => 3600])
-            : $message->options(['urgency' => 'normal', 'TTL' => 3600]);
+        return match (true) {
+            $this->isUrgent() => $message->requireInteraction()->options(['urgency' => 'high', 'TTL' => 3600]),
+            // Replace the previous kick notification but still alert (sound/vibration) each time;
+            // a stale "one more kick" is useless after a few minutes.
+            default => $message->renotify()->options(['urgency' => 'normal', 'TTL' => 300]),
+        };
+    }
+
+    /** Kick updates reuse one slot so they replace each other instead of piling up. */
+    private function tag(): string
+    {
+        return in_array($this->kind, [self::KICK_LIVE, self::KICK_COMPLETED], true) ? 'partner-kick' : "partner-{$this->kind}";
     }
 }

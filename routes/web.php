@@ -70,6 +70,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/alat', [ToolsController::class, 'index'])->name('tools.index');
         Route::get('/alat/sepakan', [KickSessionController::class, 'index'])->name('kicks.index');
         Route::post('/alat/sepakan', [KickSessionController::class, 'store'])->name('kicks.store');
+        Route::post('/alat/sepakan/ping', [KickSessionController::class, 'ping'])->middleware('throttle:90,1')->name('kicks.ping');
         Route::delete('/alat/sepakan/{kickSession}', [KickSessionController::class, 'destroy'])->whereNumber('kickSession')->name('kicks.destroy');
         Route::get('/alat/kontraksi', [ContractionSessionController::class, 'index'])->name('contractions.index');
         Route::post('/alat/kontraksi', [ContractionSessionController::class, 'store'])->name('contractions.store');

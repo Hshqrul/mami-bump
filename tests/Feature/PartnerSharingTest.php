@@ -400,15 +400,101 @@ describe('alerts for the partner', function () {
         Notification::assertNotSentTo($this->mother, PartnerAlert::class);
     });
 
-    test('with the switch on, an incomplete session is still not announced and a red flag stays the urgent alert', function () {
+    test('a session recorded offline is reported when saved, even for a single kick', function () {
         $this->share->update(['notify_kick_sessions' => true]);
 
-        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(4, 30));
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(1, 3))->assertCreated();
+
+        Notification::assertSentTo($this->husband, PartnerAlert::class, fn (PartnerAlert $n) => $n->kind === PartnerAlert::KICK_COMPLETED && $n->details['count'] === 1);
+    });
+
+    test('with the switch off a saved session of any size is not announced', function () {
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(1, 3));
+        $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(10, 25));
+
         Notification::assertNothingSent();
+    });
+
+    test('a red flag stays the urgent alert even with the switch on', function () {
+        $this->share->update(['notify_kick_sessions' => true]);
 
         $this->actingAs($this->mother)->postJson('/alat/sepakan', sharedKickPayload(6, 120));
+
         Notification::assertSentToTimes($this->husband, PartnerAlert::class, 1);
         Notification::assertSentTo($this->husband, PartnerAlert::class, fn (PartnerAlert $n) => $n->kind === PartnerAlert::KICK_RED_FLAG);
+    });
+
+    describe('live kicks', function () {
+        beforeEach(function () {
+            $this->share->update(['notify_kick_sessions' => true]);
+            $this->sessionUuid = (string) Str::uuid();
+        });
+
+        test('every kick the mother taps while online reaches a partner who switched it on', function () {
+            $quietPartner = User::factory()->create();
+            PregnancyShare::factory()->create(['pregnancy_id' => $this->pregnancy->id, 'partner_user_id' => $quietPartner->id]);
+
+            $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', ['client_uuid' => $this->sessionUuid, 'count' => 1])->assertNoContent();
+            $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', ['client_uuid' => $this->sessionUuid, 'count' => 2])->assertNoContent();
+
+            Notification::assertSentToTimes($this->husband, PartnerAlert::class, 2);
+            Notification::assertSentTo($this->husband, PartnerAlert::class, fn (PartnerAlert $n) => $n->kind === PartnerAlert::KICK_LIVE && $n->details['count'] === 2);
+            Notification::assertNotSentTo($quietPartner, PartnerAlert::class);
+            Notification::assertNotSentTo($this->mother, PartnerAlert::class);
+        });
+
+        test('nothing is sent while the switch is off', function () {
+            $this->share->update(['notify_kick_sessions' => false]);
+
+            $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', ['client_uuid' => $this->sessionUuid, 'count' => 1])->assertNoContent();
+
+            Notification::assertNothingSent();
+        });
+
+        test('a retried ping for the same kick is announced once', function () {
+            $payload = ['client_uuid' => $this->sessionUuid, 'count' => 3];
+
+            $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', $payload);
+            $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', $payload);
+
+            Notification::assertSentToTimes($this->husband, PartnerAlert::class, 1);
+        });
+
+        test('saving a session that was followed live adds a summary only when the target is reached', function () {
+            $incomplete = sharedKickPayload(3, 10);
+            $reached = sharedKickPayload(10, 25);
+
+            foreach ([$incomplete, $reached] as $payload) {
+                $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', ['client_uuid' => $payload['client_uuid'], 'count' => 1]);
+            }
+            Notification::assertSentToTimes($this->husband, PartnerAlert::class, 2); // the two live pings
+
+            $this->actingAs($this->mother)->postJson('/alat/sepakan', $incomplete)->assertCreated();
+            Notification::assertSentToTimes($this->husband, PartnerAlert::class, 2); // no repeat for the 3-kick session
+
+            $this->actingAs($this->mother)->postJson('/alat/sepakan', $reached)->assertCreated();
+            Notification::assertSentToTimes($this->husband, PartnerAlert::class, 3);
+            Notification::assertSentTo($this->husband, PartnerAlert::class, fn (PartnerAlert $n) => $n->kind === PartnerAlert::KICK_COMPLETED && $n->details['count'] === 10);
+        });
+
+        test('only the mother can send them and the input is validated', function (array $payload, int $status) {
+            $this->actingAs($this->mother)->postJson('/alat/sepakan/ping', $payload)->assertStatus($status);
+        })->with([
+            'bad uuid' => [['client_uuid' => 'nope', 'count' => 1], 422],
+            'zero kicks' => [['client_uuid' => '3f1c6f1e-6d4f-4d0a-9d55-6a6f2f3f1c11', 'count' => 0], 422],
+            'absurd count' => [['client_uuid' => '3f1c6f1e-6d4f-4d0a-9d55-6a6f2f3f1c11', 'count' => 9999], 422],
+            'missing fields' => [[], 422],
+        ]);
+
+        test('a partner or a guest cannot ping', function () {
+            $payload = ['client_uuid' => $this->sessionUuid, 'count' => 1];
+
+            $this->actingAs($this->husband)->postJson('/alat/sepakan/ping', $payload)->assertForbidden();
+            auth()->logout();
+            $this->postJson('/alat/sepakan/ping', $payload)->assertUnauthorized();
+
+            Notification::assertNothingSent();
+        });
     });
 
     test('re-syncing a completed session does not announce it twice', function () {
@@ -421,14 +507,22 @@ describe('alerts for the partner', function () {
         Notification::assertSentToTimes($this->husband, PartnerAlert::class, 1);
     });
 
-    test('the completed-session push is a calm update, unlike the urgent alerts', function () {
-        $completed = (new PartnerAlert(PartnerAlert::KICK_COMPLETED, 'Aisyah', ['count' => 10, 'minutes' => 25]))->toWebPush($this->husband, new PartnerAlert(PartnerAlert::KICK_COMPLETED, 'Aisyah'))->toArray();
-        $urgent = (new PartnerAlert(PartnerAlert::KICK_RED_FLAG, 'Aisyah'))->toWebPush($this->husband, new PartnerAlert(PartnerAlert::KICK_RED_FLAG, 'Aisyah'))->toArray();
+    test('kick pushes are calm updates that replace each other, unlike the urgent alerts', function () {
+        $push = fn (string $kind, array $details = []) => (new PartnerAlert($kind, 'Aisyah', $details))->toWebPush($this->husband, new PartnerAlert($kind, 'Aisyah'))->toArray();
 
-        expect($completed['title'])->toContain('Aisyah')->toContain('selesai')
+        $live = $push(PartnerAlert::KICK_LIVE, ['count' => 4]);
+        $completed = $push(PartnerAlert::KICK_COMPLETED, ['count' => 10, 'minutes' => 25]);
+        $urgent = $push(PartnerAlert::KICK_RED_FLAG);
+
+        expect($live['title'])->toContain('Aisyah')
+            ->and($live['body'])->toContain('ke-4')
+            ->and($completed['title'])->toContain('Aisyah')->toContain('disimpan')
             ->and($completed['body'])->toContain('10 sepakan')->toContain('25 minit')
             ->and($completed['data']['url'])->toBe('/alat/sepakan')
-            ->and($completed['requireInteraction'] ?? false)->toBeFalse()
+            // same slot: a new kick or the summary replaces the previous kick notification, and still alerts
+            ->and($live['tag'])->toBe($completed['tag'])->not->toBe($urgent['tag'])
+            ->and($live['renotify'])->toBeTrue()
+            ->and($live['requireInteraction'] ?? false)->toBeFalse()
             ->and($urgent['requireInteraction'])->toBeTrue();
     });
 
